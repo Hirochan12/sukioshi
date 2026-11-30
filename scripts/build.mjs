@@ -169,7 +169,7 @@ function layout({ path, title, description, body, noindex = false, jsonLd = null
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(description)}">
-${noindex ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${esc(url)}">`}
+${noindex ? `<meta name="robots" content="${noindex === 'follow' ? 'noindex, follow' : 'noindex, nofollow'}">` : `<link rel="canonical" href="${esc(url)}">`}
 <meta property="og:site_name" content="${esc(site.name)}">
 <meta property="og:type" content="${ogType}">
 <meta property="og:title" content="${esc(fullTitle)}">
@@ -618,7 +618,7 @@ ${list}
 <ul class="genre-others">${near.map((x) => `<li><a href="/artist/${x.slug}/">${esc(x.name)}</a></li>`).join('')}</ul>
 <p class="fine"><a href="/artists/">アーティストの一覧へ戻る</a>・<a href="/songs/">主題歌から探す</a></p>
 </article>`;
-    addPage(path, layout({ path, title: `${a.name}が主題歌を歌ったアニメ ${a.items.length}作品`, description: `${a.name}がOP・EDを担当したアニメ${a.items.length}作品（${nSongs}曲）の一覧です。`, body: b }), { priority: 0.5 });
+    addPage(path, layout({ path, title: `${a.name}が主題歌を歌ったアニメ ${a.items.length}作品`, description: `${a.name}がOP・EDを担当したアニメ${a.items.length}作品（${nSongs}曲）の一覧です。`, body: b, noindex: 'follow' }), { noindex: true, priority: 0.5 });
   });
 }
 
@@ -1434,7 +1434,7 @@ ${m.list.map(item).join('\n')}
 <ul class="genre-others">${near.map((x) => `<li><a href="/magazine/${x.slug}/">${esc(x.name)}</a></li>`).join('')}</ul>
 <p class="fine"><a href="/magazines/">掲載誌・レーベルの一覧へ戻る</a>・<a href="/publishers/">出版社・作者</a></p>
 </article>`;
-    addPage(path, layout({ path, title: `${m.name}が原作のアニメ ${m.list.length}作品`, description: `${m.name}で連載・刊行された原作のアニメ${m.list.length}作品の一覧です。${types}。`, body: b }), { priority: 0.6 });
+    addPage(path, layout({ path, title: `${m.name}が原作のアニメ ${m.list.length}作品`, description: `${m.name}で連載・刊行された原作のアニメ${m.list.length}作品の一覧です。${types}。`, body: b, noindex: 'follow' }), { noindex: true, priority: 0.6 });
   });
 }
 
