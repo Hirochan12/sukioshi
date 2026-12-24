@@ -339,7 +339,7 @@ function buildIndex() {
     <button type="submit" class="ts-btn" aria-label="さがす">さがす</button>
     <ul class="ts-suggest" data-ts-suggest hidden></ul>
   </form>
-  <p class="ts-links"><a href="/search/">すべての作品</a><a href="/songs/">主題歌から探す</a><a href="/quiz/">好みから診断</a><a href="/recommend/">おすすめ</a><a href="/database/">作品データベース</a><a href="/genre/">ジャンル別</a><a href="/publishers/">出版社・作者</a><a href="/seasons/">シーズンを選ぶ</a><a href="/random/" rel="nofollow">ランダムでさがす</a><a href="/stats/">データで見る</a></p>
+  <p class="ts-links"><a href="/search/">すべての作品</a><a href="/songs/">主題歌から探す</a><a href="/quiz/">好みから診断</a><a href="/recommend/">おすすめ</a><a href="/database/">作品データベース</a><a href="/genre/">ジャンル別</a><a href="/publishers/">出版社・作者</a><a href="/voice/">声優から探す</a><a href="/seasons/">シーズンを選ぶ</a><a href="/random/" rel="nofollow">ランダムでさがす</a><a href="/stats/">データで見る</a></p>
 </section>
 <section class="hero">
   <h1>${esc(currentSeason.label)}の原作、どれがすき？</h1>
@@ -1133,12 +1133,26 @@ ${list.map((o) => `      <li><a href="/works/${o.w.id}/"><span class="sm-main"><
 }
 
 // ---- 作品ごとの詳しい解説（複数の出典を突き合わせて書いたもの。data/deep.json） ----
+// ---- 声優ページ（deep.json の cast から。2作品以上に出る声優だけ。読みは data/voice_readings.json） ----
+const VOICE_READ = existsSync(join(ROOT, 'data/voice_readings.json')) ? readJson('data/voice_readings.json') : {};
+const VOICE = new Map(); // name -> [{id, role}]
+for (const [wid, d] of Object.entries(DEEP)) for (const m of d.cast || []) {
+  if (!VOICE.has(m.name)) VOICE.set(m.name, []);
+  VOICE.get(m.name).push({ id: wid, role: m.role });
+}
+for (const [n, l] of [...VOICE]) if (new Set(l.map((x) => x.id)).size < 2 || !VOICE_READ[n]) VOICE.delete(n);
+const voiceSlug = (n) => 'v' + createHash('sha1').update(n).digest('hex').slice(0, 6);
+const KANA_ROWS = [['あ', 'あいうえお'], ['か', 'かきくけこがぎぐげご'], ['さ', 'さしすせそざじずぜぞ'], ['た', 'たちつてとだぢづでど'], ['な', 'なにぬねの'], ['は', 'はひふへほばびぶべぼぱぴぷぺぽ'], ['ま', 'まみむめも'], ['や', 'やゆよ'], ['ら', 'らりるれろ'], ['わ', 'わをん']];
+const kanaRow = (r) => (KANA_ROWS.find(([, cs]) => cs.includes(r[0])) || ['他'])[0];
+
 function workDeep(w) {
   const d = DEEP[w.id];
   if (!d) return '';
   const secs = d.sections.map((s) => `<h3>${esc(s.h)}</h3>${s.p.map((t) => `<p>${esc(t)}</p>`).join('')}`).join('');
   const src = (d.sources || []).map((x) => `<li><a href="${esc(x.u)}" rel="noopener nofollow" target="_blank">${esc(x.t)}</a></li>`).join('');
-  return `<section class="prose work-deep"><h2>『${esc(w.title)}』を詳しく知る</h2><p class="deep-asof">${esc(d.asof)}時点の公開情報をもとに、複数の出典を突き合わせて整理しました。</p>${secs}${src ? `<h3>参考にした出典</h3><ul>${src}</ul>` : ''}</section>`;
+  const castLis = (d.cast || []).map((m) => `<li>${esc(m.role)}：${VOICE.has(m.name) ? `<a href="/voice/${voiceSlug(m.name)}/">${esc(m.name)}</a>` : esc(m.name)}</li>`).join('');
+  const castH = castLis ? `<h3>声優一覧</h3><p class="fine">他の作品にも出ている声優は、名前からその声優の出演作品の一覧に進めます。</p><ul class="guide-top">${castLis}</ul>` : '';
+  return `<section class="prose work-deep"><h2>『${esc(w.title)}』を詳しく知る</h2><p class="deep-asof">${esc(d.asof)}時点の公開情報をもとに、複数の出典を突き合わせて整理しました。</p>${secs}${castH}${src ? `<h3>参考にした出典</h3><ul>${src}</ul>` : ''}</section>`;
 }
 
 // ---- 作品ごとの「もっと詳しく」（既存データから組み立てる事実のまとめ） ----
@@ -1265,7 +1279,7 @@ ${isBook(w) ? `    <a class="btn btn-rakuten" data-book-link href="#" rel="spons
   ${attrHtml(w)}
 
   ${workDeep(w)}
-  ${DEEP[w.id] ? '' : workDigest(w, ss)}
+  ${DEEP[w.id] ? "" : workDigest(w, ss)}
 
   <section class="work-tags" data-work-tags data-season="${main.id}">
     <h2>みんなのおすすめポイント</h2>
@@ -1508,6 +1522,43 @@ ${list.map(item).join('\n')}
 </article>`;
     addPage(path, layout({ path, title: `${name}の原作アニメ ${list.length}作品`, description: `${name}から刊行されている原作のアニメ${list.length}作品の一覧です。${types}。`, body: b }), { priority: 0.6 });
   });
+}
+
+
+// ---- 声優ページ ----
+function buildVoice() {
+  if (!VOICE.size) return;
+  const byId = new Map(works.map((w) => [w.id, w]));
+  const crumb = (last) => `<nav class="crumbs" aria-label="パンくずリスト"><a href="/">トップ</a><span aria-hidden="true">›</span>${last ? `<a href="/voice/">声優から探す</a><span aria-hidden="true">›</span><span>${esc(last)}</span>` : '<span>声優から探す</span>'}</nav>`;
+  const actors = [...VOICE.entries()].sort((a, b) => (VOICE_READ[a[0]] < VOICE_READ[b[0]] ? -1 : 1));
+  const groups = new Map();
+  for (const a of actors) { const g = kanaRow(VOICE_READ[a[0]]); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(a); }
+  const body = `
+${crumb('')}
+<article class="prose page">
+<h1>声優から探すアニメ原作</h1>
+<p>「詳しく知る」の解説がある作品の声優のうち、2作品以上に出演している${actors.length}人を、あいうえお順にのせています。名前を選ぶと、その声優が出演している作品を、あいうえお順で見られます。</p>
+${[...groups.entries()].map(([g, l]) => `<h2>${g}行</h2><ul class="guide-top">${l.map(([n, ws]) => `<li><a href="/voice/${voiceSlug(n)}/">${esc(n)}</a>（${esc(VOICE_READ[n])}）：${new Set(ws.map((x) => x.id)).size}作品</li>`).join('')}</ul>`).join('\n')}
+<p class="fine">対象の作品は少しずつ増やしています。声優の読みは、ABEMA TIMESやORICONなどの記載にもとづいています。</p>
+</article>`;
+  addPage('/voice/', layout({ path: '/voice/', title: '声優から探すアニメ原作', description: `アニメ原作の声優${actors.length}人を、あいうえお順で探せます。出演作品の一覧つき。`, body }), { priority: 0.6 });
+  for (const [name, ws] of actors) {
+    const path = `/voice/${voiceSlug(name)}/`;
+    const ids = [...new Set(ws.map((x) => x.id))].filter((id) => byId.has(id));
+    ids.sort((a, b) => String(byId.get(a).searchKana || byId.get(a).title) < String(byId.get(b).searchKana || byId.get(b).title) ? -1 : 1);
+    const lis = ids.map((id) => { const w = byId.get(id); const roles = ws.filter((x) => x.id === id).map((x) => x.role).join('、'); return `<li class="search-item"><a href="/works/${id}/"><span class="si-title">${esc(w.title)}</span><span class="si-meta"><span class="tag tag-${w.type}">${TYPE_LABEL[w.type]}</span><span>${esc(roles)}役</span></span></a></li>`; }).join('\n');
+    const b = `
+${crumb(name)}
+<article class="prose page">
+<h1>${esc(name)}が出演するアニメ（${ids.length}作品）</h1>
+<p>${esc(name)}（${esc(VOICE_READ[name])}）さんが出演しているアニメの原作を、作品名のあいうえお順にのせています。役名は、各作品の「詳しく知る」で紹介した主な配役です。</p>
+<ul class="search-list">
+${lis}
+</ul>
+<p class="fine"><a href="/voice/">声優の一覧へ戻る</a></p>
+</article>`;
+    addPage(path, layout({ path, title: `${name}の出演アニメ ${ids.length}作品`, description: `${name}さんが出演するアニメ${ids.length}作品を、あいうえお順で紹介します。`, body: b }), { priority: 0.5 });
+  }
 }
 
 // ---- 運営者おすすめ ----
@@ -1842,6 +1893,7 @@ buildRecommend();
 buildCollection();
 buildMe();
 buildMinna();
+buildVoice();
 
 for (const p of pages) {
   const dir = join(OUT, p.path);
