@@ -20,6 +20,7 @@ const GENRE_DATA = existsSync(join(ROOT, 'data/genres.json')) ? readJson('data/g
 const GENRE_BY_ID = new Map(GENRE_DATA.genres.map((g) => [g.id, g]));
 const genresOf = (id) => (GENRE_DATA.works[id] || []).map((gid) => GENRE_BY_ID.get(gid)).filter(Boolean);
 const EXTRAS = existsSync(join(ROOT, 'data/extras.json')) ? readJson('data/extras.json') : {};
+const DEEP = existsSync(join(ROOT, 'data/deep.json')) ? readJson('data/deep.json') : {};
 const VOLUMES = existsSync(join(ROOT, 'data/volumes.json')) ? readJson('data/volumes.json') : {};
 const MEDIA = existsSync(join(ROOT, 'data/media.json')) ? readJson('data/media.json') : {};
 const MEDIA_LABEL = { A: '劇場アニメ・OVA', G: 'ゲーム', S: '舞台・ミュージカル', L: '実写映画・ドラマ' };
@@ -1131,6 +1132,15 @@ ${list.map((o) => `      <li><a href="/works/${o.w.id}/"><span class="sm-main"><
   `;
 }
 
+// ---- 作品ごとの詳しい解説（複数の出典を突き合わせて書いたもの。data/deep.json） ----
+function workDeep(w) {
+  const d = DEEP[w.id];
+  if (!d) return '';
+  const secs = d.sections.map((s) => `<h3>${esc(s.h)}</h3>${s.p.map((t) => `<p>${esc(t)}</p>`).join('')}`).join('');
+  const src = (d.sources || []).map((x) => `<li><a href="${esc(x.u)}" rel="noopener nofollow" target="_blank">${esc(x.t)}</a></li>`).join('');
+  return `<section class="prose work-deep"><h2>『${esc(w.title)}』を詳しく知る</h2><p class="deep-asof">${esc(d.asof)}時点の公開情報をもとに、複数の出典を突き合わせて整理しました。</p>${secs}${src ? `<h3>参考にした出典</h3><ul>${src}</ul>` : ''}</section>`;
+}
+
 // ---- 作品ごとの「もっと詳しく」（既存データから組み立てる事実のまとめ） ----
 function workDigest(w, ss) {
   const real = ss.filter((x) => /^\d{4}-/.test(x.id)).sort((a, b) => a.id.localeCompare(b.id));
@@ -1254,6 +1264,7 @@ ${isBook(w) ? `    <a class="btn btn-rakuten" data-book-link href="#" rel="spons
 
   ${attrHtml(w)}
 
+  ${workDeep(w)}
   ${workDigest(w, ss)}
 
   <section class="work-tags" data-work-tags data-season="${main.id}">
