@@ -1265,7 +1265,7 @@ ${isBook(w) ? `    <a class="btn btn-rakuten" data-book-link href="#" rel="spons
   ${attrHtml(w)}
 
   ${workDeep(w)}
-  ${workDigest(w, ss)}
+  ${DEEP[w.id] ? '' : workDigest(w, ss)}
 
   <section class="work-tags" data-work-tags data-season="${main.id}">
     <h2>みんなのおすすめポイント</h2>
